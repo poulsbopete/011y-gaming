@@ -209,6 +209,53 @@ export function kibanaRulesUrl(kibanaBase) {
   return `${base}/app/observability/alerts/rules`;
 }
 
+/** NightShift AI SRE — Investigate + chat on Observability Serverless. */
+export function kibanaNightshiftUrl(kibanaBase) {
+  const base = (kibanaBase || getO11yKibanaUrl()).replace(/\/$/, '');
+  return `${base}/app/nightshift`;
+}
+
+export function kibanaObservabilityCasesUrl(kibanaBase) {
+  const base = (kibanaBase || getO11yKibanaUrl()).replace(/\/$/, '');
+  return `${base}/app/observability/cases`;
+}
+
+export function kibanaObservabilityAlertsUrl(kibanaBase) {
+  const base = (kibanaBase || getO11yKibanaUrl()).replace(/\/$/, '');
+  return `${base}/app/observability/alerts`;
+}
+
+export const NIGHTSHIFT_DIFFERENTIATOR = {
+  eyebrow: 'Why NightShift',
+  title: 'Connecting data is not the same as investigating an incident',
+  summary:
+    'Most platforms can reach logs and metrics across tools. NightShift goes further: it investigates like a senior SRE — testing hypotheses in parallel, showing the evidence, naming what it could not verify, and proposing actions you approve.',
+  howItWorks:
+    'Each investigation runs a hypothesis → evidence → cause → proposed action loop. It queries logs, metrics, and traces, and can use code and runbooks through connectors you control. What it learns compounds in Cortex. NightShift never remediates without you.',
+  takeaway:
+    'NightShift is an AI SRE that investigates, shows its work, remembers your systems, and proposes fixes you approve — on Serverless Observability next to launch-night telemetry.',
+  comparisons: [
+    {
+      typical: 'Connectors to every tool',
+      nightshift:
+        'Connectors are the input. The product is parallel hypothesis testing with a visible tree and confidence — not a single chat summary.',
+    },
+    {
+      typical: 'AI over your telemetry',
+      nightshift: 'Telemetry plus code and runbooks, in an isolated sandbox with allowlisted egress and read-only credentials.',
+    },
+    {
+      typical: 'Ask a copilot a question',
+      nightshift:
+        'Automations and significant events start investigations. It separates symptoms from causes and surfaces blind spots.',
+    },
+    {
+      typical: 'The same AI every time',
+      nightshift: 'Cortex Wiki, Memory, and decision trees compound — investigations improve as your estate is learned.',
+    },
+  ],
+};
+
 export function kibanaSecurityUrl(section = 'alerts') {
   const base = getSecurityKibanaUrl();
   // Always pin Default space so seeded alerts (kibana.space_ids: default) are visible.
