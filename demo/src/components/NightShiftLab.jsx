@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   Moon,
   Zap,
@@ -9,12 +9,17 @@ import {
   Brain,
   Wrench,
   Copy,
+  RefreshCw,
+  ExternalLink,
+  AlertTriangle,
 } from 'lucide-react';
 import { ModuleHeader, PrimaryCta, GhostCta, DeepLinkBar, StatCard } from './ui';
+import { apiUrl } from '../lib/apiBase';
 import {
   getO11yKibanaUrl,
   kibanaHostLabel,
   kibanaNightshiftUrl,
+  kibanaNightshiftInvestigationUrl,
   kibanaObservabilityCasesUrl,
   kibanaObservabilityAlertsUrl,
   kibanaWorkflowsLibraryUrl,
@@ -58,7 +63,7 @@ const TALK_TRACK = [
   {
     step: 3,
     title: 'Show the work',
-    detail: 'Evidence from APM auth, Launch ops board, and traces — not a black-box summary.',
+    detail: 'Evidence from APM auth, Launch ops board, and traces — not a black-box summary. Results mirror below from the live API.',
   },
   {
     step: 4,
@@ -74,6 +79,31 @@ const INVESTIGATION_PROMPTS = [
   'What should we remediate first — scale matchmaking or roll back auth?',
 ];
 
+const SEV_STYLE = {
+  critical: 'text-red-300 bg-red-500/15',
+  high: 'text-amber bg-amber/15',
+  medium: 'text-mist bg-white/10',
+  low: 'text-mist bg-white/5',
+};
+
+function relativeTime(iso) {
+  if (!iso) return '';
+  const ms = Date.now() - new Date(iso).getTime();
+  if (Number.isNaN(ms)) return '';
+  const sec = Math.max(0, Math.floor(ms / 1000));
+  if (sec < 60) return `${sec}s ago`;
+  const min = Math.floor(sec / 60);
+  if (min < 60) return `${min}m ago`;
+  const hr = Math.floor(min / 60);
+  if (hr < 48) return `${hr}h ago`;
+  return `${Math.floor(hr / 24)}d ago`;
+}
+
+function confidencePct(c) {
+  if (typeof c !== 'number') return null;
+  return `${Math.round(c * 100)}%`;
+}
+
 export function NightShiftLab() {
   const kibana = getO11yKibanaUrl();
   const project = kibanaHostLabel(kibana);
@@ -87,6 +117,68 @@ export function NightShiftLab() {
   const matchmakingHref = kibanaApmServiceUrl(kibana, 'matchmaking', 'overview');
 
   const [copied, setCopied] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [inbox, setInbox] = useState(null);
+  const [selectedId, setSelectedId] = useState(null);
+  const [detail, setDetail] = useState(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+
+  const loadInbox = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const r = await fetch(apiUrl('/api/nightshift-investigations'));
+      const body = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        setError(body.error || `Failed to load investigations (${r.status})`);
+        setInbox(null);
+        return;
+      }
+      setInbox(body);
+      const first = body.investigations?.[0]?.id;
+      if (first) setSelectedId((prev) => prev || first);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setInbox(null);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadInbox();
+  }, [loadInbox]);
+
+  useEffect(() => {
+    if (!selectedId) {
+      setDetail(null);
+      return undefined;
+    }
+    let cancelled = false;
+    setDetailLoading(true);
+    (async () => {
+      try {
+        const r = await fetch(
+          apiUrl(`/api/nightshift-investigations?id=${encodeURIComponent(selectedId)}`),
+        );
+        const body = await r.json().catch(() => ({}));
+        if (cancelled) return;
+        if (!r.ok) {
+          setDetail(null);
+          return;
+        }
+        setDetail(body.investigation || null);
+      } catch {
+        if (!cancelled) setDetail(null);
+      } finally {
+        if (!cancelled) setDetailLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedId]);
 
   async function copyPrompt(text) {
     try {
@@ -98,19 +190,23 @@ export function NightShiftLab() {
     }
   }
 
+  const severity = inbox?.severity || { critical: 0, high: 0, medium: 0, low: 0 };
+  const investigations = inbox?.investigations || [];
+
   return (
     <div>
       <ModuleHeader
         eyebrow="AI SRE"
         title="NightShift on launch night"
-        subtitle="Elastic’s AI SRE coworker — detect known alerts and significant events, investigate with a transparent hypothesis tree, then propose remediations you approve. Same Observability project as Blizzard launch-night telemetry."
+        subtitle="Elastic’s AI SRE coworker — detect known alerts and significant events, investigate with a transparent hypothesis tree, then propose remediations you approve. Live investigation results below pull from NightShift on Observability Serverless."
         actions={
           <div className="flex flex-wrap gap-3">
             <PrimaryCta href={nightshiftHref}>
               <Moon className="w-4 h-4" /> Open NightShift
             </PrimaryCta>
-            <GhostCta href={launchWorkflowHref}>
-              Launch-night workflow
+            <GhostCta onClick={loadInbox} disabled={loading}>
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+              Refresh results
             </GhostCta>
           </div>
         }
@@ -127,16 +223,182 @@ export function NightShiftLab() {
         />
       </ModuleHeader>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-10">
-        <StatCard label="Engines" value="3" trend="Detect · investigate · remediate" />
-        <StatCard label="Human in loop" value="Always" accent="amber" trend="No silent remediations" />
-        <StatCard
-          label="Launch services"
-          value="4"
-          href={matchmakingHref}
-          trend="matchmaking · auth · session · store"
-        />
-        <StatCard label="Project" value={project.split('-').slice(-1)[0] || 'o11y'} trend={project} href={kibana} />
+      {error && (
+        <p className="mb-6 text-sm text-amber border border-amber/30 rounded-md px-4 py-3 flex gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          <span>
+            {error}{' '}
+            <a href={nightshiftHref} target="_blank" rel="noopener noreferrer" className="text-cyan hover:text-amber">
+              Open NightShift →
+            </a>
+          </span>
+        </p>
+      )}
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <StatCard label="Critical" value={loading ? '…' : String(severity.critical)} accent="amber" />
+        <StatCard label="High" value={loading ? '…' : String(severity.high)} accent="amber" />
+        <StatCard label="Medium" value={loading ? '…' : String(severity.medium)} />
+        <StatCard label="Low" value={loading ? '…' : String(severity.low)} />
+      </div>
+
+      <div className="grid lg:grid-cols-5 gap-4 mb-10">
+        <div className="lg:col-span-2 rounded-xl border border-white/10 bg-arena-elevated/80 overflow-hidden">
+          <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between">
+            <h3 className="font-display text-sm font-bold text-fog flex items-center gap-2">
+              <Moon className="w-4 h-4 text-cyan" /> Investigation inbox
+            </h3>
+            <span className="text-[10px] uppercase tracking-wider text-mist">
+              {loading ? 'Loading…' : `${investigations.length} shown`}
+            </span>
+          </div>
+          {!loading && investigations.length === 0 && (
+            <p className="p-4 text-sm text-mist">
+              No NightShift investigations yet. Open Investigate and ask a launch-night question.
+            </p>
+          )}
+          <ul className="divide-y divide-white/8 max-h-[28rem] overflow-y-auto">
+            {investigations.map((item) => {
+              const active = selectedId === item.id;
+              return (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedId(item.id)}
+                    className={`w-full text-left px-4 py-3 transition-colors ${
+                      active ? 'bg-cyan/10' : 'hover:bg-white/5'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 mb-1">
+                      <span
+                        className={`text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded ${
+                          SEV_STYLE[item.severity] || SEV_STYLE.medium
+                        }`}
+                      >
+                        {item.severity}
+                      </span>
+                      <span className="text-[10px] uppercase tracking-wide text-mist">
+                        {item.runStatus || item.status}
+                      </span>
+                      <span className="text-[10px] text-mist ml-auto">{relativeTime(item.updatedAt)}</span>
+                    </div>
+                    <p className="text-sm text-fog font-medium leading-snug">{item.title}</p>
+                    {item.summary ? (
+                      <p className="text-xs text-mist mt-1 line-clamp-2">{item.summary}</p>
+                    ) : null}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+
+        <div className="lg:col-span-3 rounded-xl border border-cyan/30 bg-arena-elevated/80 p-5 flex flex-col min-h-[22rem]">
+          {detailLoading && <p className="text-sm text-mist">Loading investigation…</p>}
+          {!detailLoading && !detail && (
+            <p className="text-sm text-mist">Select an investigation to see verdict, impact, and hypotheses.</p>
+          )}
+          {!detailLoading && detail && (
+            <>
+              <div className="flex items-start justify-between gap-3 mb-3">
+                <div>
+                  <h3 className="font-display text-lg font-bold text-fog">{detail.title}</h3>
+                  <p className="text-xs text-mist mt-1">
+                    Updated {relativeTime(detail.updatedAt)}
+                    {detail.createdAt
+                      ? ` · started ${new Date(detail.createdAt).toLocaleString()}`
+                      : ''}
+                  </p>
+                </div>
+                <a
+                  href={
+                    detail.href ||
+                    kibanaNightshiftInvestigationUrl(kibana, detail.id) ||
+                    nightshiftHref
+                  }
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="shrink-0 inline-flex items-center gap-1.5 text-xs text-cyan hover:text-amber"
+                >
+                  Open in NightShift <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
+
+              <div className="flex flex-wrap gap-2 mb-4">
+                <span className="text-[10px] uppercase tracking-wide px-2 py-0.5 rounded bg-cyan/15 text-cyan">
+                  {detail.status || 'open'}
+                </span>
+                <span
+                  className={`text-[10px] uppercase tracking-wide px-2 py-0.5 rounded ${
+                    SEV_STYLE[detail.severity] || SEV_STYLE.medium
+                  }`}
+                >
+                  {detail.severity}
+                </span>
+                {detail.runStatus ? (
+                  <span className="text-[10px] uppercase tracking-wide px-2 py-0.5 rounded bg-white/10 text-mist">
+                    run: {detail.runStatus}
+                  </span>
+                ) : null}
+              </div>
+
+              {detail.trigger ? (
+                <div className="mb-4 rounded-md border border-white/10 bg-arena/60 p-3">
+                  <p className="text-[10px] uppercase tracking-[0.14em] text-mist mb-1">Trigger — question</p>
+                  <p className="text-sm text-fog">{detail.trigger}</p>
+                </div>
+              ) : null}
+
+              {detail.summary ? (
+                <div className="mb-4">
+                  <p className="text-[10px] uppercase tracking-[0.14em] text-mist mb-1">What’s happened</p>
+                  <p className="text-sm text-fog whitespace-pre-line leading-relaxed">{detail.summary}</p>
+                </div>
+              ) : null}
+
+              {detail.verdict ? (
+                <div className="mb-4 border-l-2 border-cyan/50 pl-3">
+                  <p className="text-[10px] uppercase tracking-[0.14em] text-cyan mb-1">Verdict</p>
+                  <p className="text-sm text-fog whitespace-pre-line leading-relaxed">{detail.verdict}</p>
+                </div>
+              ) : null}
+
+              {detail.impact?.summary ? (
+                <div className="mb-4">
+                  <p className="text-[10px] uppercase tracking-[0.14em] text-mist mb-1">Impact</p>
+                  <p className="text-sm text-fog whitespace-pre-line leading-relaxed">{detail.impact.summary}</p>
+                </div>
+              ) : null}
+
+              {Array.isArray(detail.hypotheses) && detail.hypotheses.length > 0 ? (
+                <div className="mt-auto">
+                  <p className="text-[10px] uppercase tracking-[0.14em] text-mist mb-2">Hypotheses</p>
+                  <ul className="space-y-2">
+                    {detail.hypotheses.map((h) => (
+                      <li
+                        key={h.candidate}
+                        className="rounded-md border border-white/10 px-3 py-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-sm font-medium text-fog">{h.candidate}</p>
+                          <div className="flex items-center gap-2 shrink-0">
+                            {confidencePct(h.confidence) ? (
+                              <span className="text-[10px] font-mono text-cyan">{confidencePct(h.confidence)}</span>
+                            ) : null}
+                            <span className="text-[10px] uppercase tracking-wide text-mist">{h.status}</span>
+                          </div>
+                        </div>
+                        {h.reason ? (
+                          <p className="text-xs text-mist mt-1 line-clamp-3 whitespace-pre-line">{h.reason}</p>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </>
+          )}
+        </div>
       </div>
 
       <div className="rounded-xl border border-cyan/30 bg-arena-elevated/80 p-5 mb-8">
@@ -147,7 +409,7 @@ export function NightShiftLab() {
         <p className="text-sm text-mist mt-2 max-w-2xl leading-relaxed">
           Known-known: HPA at max replicas on matchmaking. Significant event: new error pattern on auth that
           cascades into session-gateway. NightShift separates symptom from cause, then proposes a Workflow path
-          you approve.
+          you approve. Seed Blizzard OTLP into this project so investigations find matchmaking / auth telemetry.
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
           <a href={authHref} target="_blank" rel="noopener noreferrer" className="text-xs text-cyan hover:text-amber">
@@ -168,6 +430,14 @@ export function NightShiftLab() {
             className="text-xs text-cyan hover:text-amber"
           >
             Launch ops board →
+          </a>
+          <a
+            href={launchWorkflowHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-xs text-cyan hover:text-amber"
+          >
+            Launch-night workflow →
           </a>
         </div>
       </div>
@@ -268,9 +538,9 @@ export function NightShiftLab() {
       </div>
 
       <p className="text-xs text-mist/70">
-        NightShift lives on Observability Serverless ·{' '}
+        Live results from {inbox?.project || project} ·{' '}
         <a href={nightshiftHref} target="_blank" rel="noopener noreferrer" className="text-cyan hover:text-amber">
-          {project}/app/nightshift
+          /app/nightshift
         </a>
       </p>
     </div>

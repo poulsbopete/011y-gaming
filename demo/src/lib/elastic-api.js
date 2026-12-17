@@ -1,4 +1,4 @@
-const O11Y_DEFAULT = 'https://elastic-observability-f74145.kb.centralus.azure.elastic.cloud';
+const O11Y_DEFAULT = 'https://nightshift-demo-e90845.kb.eastus.azure.elastic.cloud';
 const SECURITY_DEFAULT = 'https://my-security-project-ac9463.kb.us-central1.gcp.elastic.cloud';
 const TIME = { from: 'now-24h', to: 'now' };
 
@@ -74,7 +74,14 @@ export function getSecurityKibanaUrl() {
 }
 
 export function getO11yEsUrl() {
-  return (import.meta.env.VITE_ES_URL || 'https://elastic-observability-f74145.es.centralus.azure.elastic.cloud').replace(/\/$/, '');
+  return (import.meta.env.VITE_ES_URL || 'https://nightshift-demo-e90845.es.eastus.azure.elastic.cloud').replace(/\/$/, '');
+}
+
+/** Deep link into a NightShift investigation conversation. */
+export function kibanaNightshiftInvestigationUrl(kibanaBase, conversationId) {
+  const base = kibanaNightshiftUrl(kibanaBase);
+  if (!conversationId) return base;
+  return `${base}?conversationId=${encodeURIComponent(conversationId)}`;
 }
 
 export function getSecurityEsUrl() {
