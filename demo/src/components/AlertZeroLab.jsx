@@ -70,12 +70,10 @@ const COMPARISON = [
   },
 ];
 
-/** AlertZero UI when enabled; Alerts inbox is the reliable Serverless deep link. */
 function alertZeroHref() {
   const base = getSecurityKibanaUrl().replace(/\/$/, '');
   const space = (import.meta.env.VITE_SECURITY_SPACE_ID || 'default').trim() || 'default';
-  // Prefer Alerts — AlertZero Workers operate on the Security alert queue.
-  return `${base}/s/${encodeURIComponent(space)}/app/security/alerts`;
+  return `${base}/s/${encodeURIComponent(space)}/app/security/alertZero`;
 }
 
 export function AlertZeroLab() {
@@ -124,10 +122,10 @@ export function AlertZeroLab() {
           <DeepLinkBar
             label="Security"
             links={[
-              { href: alertZeroHref(), label: 'Alerts (AlertZero)', primary: true },
+              { href: alertZeroHref(), label: 'AlertZero', primary: true },
+              { href: kibanaSecurityUrl('alerts'), label: 'Alerts' },
               { href: kibanaSecurityUrl('cases'), label: 'Cases' },
               { href: kibanaSecurityUrl('attacks'), label: 'Attacks' },
-              { href: kibanaSecurityUrl('entityAnalytics'), label: 'Entity analytics' },
             ]}
           />
           <DeepLinkBar
@@ -211,9 +209,9 @@ export function AlertZeroLab() {
       </div>
 
       <p className="text-xs text-mist/70">
-        AlertZero Workers triage the Security alert queue ·{' '}
+        AlertZero ·{' '}
         <a href={alertZeroHref()} target="_blank" rel="noopener noreferrer" className="text-cyan hover:text-amber">
-          {getSecurityKibanaUrl().replace(/^https?:\/\//, '').split('.')[0]}/app/security/alerts
+          {getSecurityKibanaUrl().replace(/^https?:\/\//, '').split('.')[0]}/app/security/alertZero
         </a>
       </p>
     </div>
