@@ -246,9 +246,9 @@ export function NightShiftLab() {
   return (
     <div>
       <ModuleHeader
-        eyebrow="AI SRE"
-        title="NightShift on launch night"
-        subtitle="Elastic’s AI SRE coworker — detect known alerts and significant events, investigate with a transparent hypothesis tree, then propose remediations you approve. Pairs with AlertZero on Security via CPS. Live inbox below defaults to Blizzard investigations only."
+        eyebrow="AI SRE · open here"
+        title="NightShift — Blizzard’s AI SRE"
+        subtitle="Start the talk here. NightShift watches Observability for significant events, investigates with a transparent hypothesis tree, and proposes remediations you approve. Pair with AlertZero on Security (next tab) for the same launch window via CPS. Inbox below defaults to Blizzard investigations."
         actions={
           <div className="flex flex-wrap gap-3">
             <PrimaryCta href={nightshiftHref}>

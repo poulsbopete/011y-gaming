@@ -12,15 +12,15 @@ import { ArchitectureSection } from './components/ArchitectureSection';
 import { getInstruqtInviteUrl } from './lib/elastic-api';
 
 const MODULES = [
-  { id: 'poc', label: 'Serverless POC', live: true },
-  { id: 'launch', label: 'Launch night', live: true },
   { id: 'nightshift', label: 'NightShift', live: true },
   { id: 'alertzero', label: 'AlertZero', live: true },
+  { id: 'fraud', label: 'Fraud', live: true },
   { id: 'sprawl', label: 'Broken widgets', live: true },
   { id: 'migrate', label: 'Migrate' },
-  { id: 'fraud', label: 'Fraud', live: true },
   { id: 'architecture', label: 'A2A' },
   { id: 'why', label: 'Why Elastic' },
+  { id: 'poc', label: 'Serverless POC' },
+  { id: 'launch', label: 'Launch night' },
 ];
 
 const MODULE_COMPONENTS = {
@@ -36,7 +36,7 @@ const MODULE_COMPONENTS = {
 };
 
 export default function App() {
-  const [active, setActive] = useState('poc');
+  const [active, setActive] = useState('nightshift');
   const [mobileOpen, setMobileOpen] = useState(false);
   const invite = getInstruqtInviteUrl();
   const Active = MODULE_COMPONENTS[active];
@@ -50,7 +50,7 @@ export default function App() {
           <div className="flex items-center justify-between h-16">
             <button
               type="button"
-              onClick={() => setActive('poc')}
+              onClick={() => setActive('nightshift')}
               className="font-display text-lg font-semibold uppercase tracking-[0.16em] text-fog"
             >
               Blizzard <span className="text-cyan">× Elastic</span>
@@ -120,7 +120,7 @@ export default function App() {
               Blizzard <span className="text-cyan">× Elastic</span>
             </p>
             <p className="text-xs text-mist mt-1.5 max-w-sm leading-relaxed">
-              Private November POC · Elastic Serverless Observability, Security, and Search
+              Dual AI on launch night · NightShift (AI SRE) + AlertZero (AI SOC) via CPS
             </p>
           </div>
           <a

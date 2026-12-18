@@ -220,9 +220,9 @@ export function LaunchNightDemo() {
   return (
     <div>
       <ModuleHeader
-        eyebrow="Launch night"
-        title="Metrics, traces, and logs in one launch window"
-        subtitle="Do not play a fake 6-second incident. Seed live OTLP, then run the Kibana workflow — this page polls the execution until ES|QL probes and Agent Builder finish."
+        eyebrow="Optional · telemetry seed"
+        title="Seed the launch window (if you need fresh OTLP fuel)"
+        subtitle="Primary story is NightShift + AlertZero. Use this only to re-seed metrics/traces/logs, then jump back to NightShift investigations."
         actions={
           <div className="flex flex-wrap gap-3">
             <PrimaryCta onClick={runWorkflow} disabled={running}>

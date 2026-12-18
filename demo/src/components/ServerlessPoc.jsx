@@ -81,9 +81,9 @@ export function ServerlessPoc() {
   return (
     <div>
       <ModuleHeader
-        eyebrow="November Serverless POC"
-        title="Prove Observability, Security, and Search on Elastic Serverless."
-        subtitle="Move launch-critical o11y, fraud/SOC workflows, and one search use case off on-prem cluster ops — with written success criteria and a Dec 5 go / no-go."
+        eyebrow="Optional · POC appendix"
+        title="Full Serverless success criteria (if you need the longer brief)."
+        subtitle="Primary talk track is NightShift + AlertZero. Use this page only when you want the written Observability / Security / Search criteria and week plan."
         actions={
           <div className="flex flex-wrap gap-3">
             <PrimaryCta href={libraryHref}>

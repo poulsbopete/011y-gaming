@@ -104,9 +104,9 @@ export function AlertZeroLab() {
   return (
     <div>
       <ModuleHeader
-        eyebrow="AI SOC"
-        title="AlertZero on launch night"
-        subtitle="Elastic’s AI SOC layer on Security Serverless — Workers triage, hunt, tune, and investigate fraud while NightShift handles the SRE path on Observability. Same launch window, bridged by CPS."
+        eyebrow="AI SOC · second beat"
+        title="AlertZero — Blizzard’s AI SOC"
+        subtitle="Same launch window, Security side. Workers triage fraud alerts, hunt, tune rules, and propose actions you approve — while NightShift covers the SRE path on Observability. Bridged by CPS, not a custom A2A glue layer."
         actions={
           <div className="flex flex-wrap gap-3">
             <PrimaryCta href={alertZeroHref()}>
