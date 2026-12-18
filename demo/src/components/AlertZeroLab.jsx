@@ -12,6 +12,7 @@ import {
 import { ModuleHeader, PrimaryCta, GhostCta, DeepLinkBar } from './ui';
 import {
   kibanaSecurityUrl,
+  kibanaAlertZeroUrl,
   getSecurityKibanaUrl,
   kibanaNightshiftUrl,
   getO11yKibanaUrl,
@@ -70,13 +71,8 @@ const COMPARISON = [
   },
 ];
 
-function alertZeroHref() {
-  const base = getSecurityKibanaUrl().replace(/\/$/, '');
-  const space = (import.meta.env.VITE_SECURITY_SPACE_ID || 'default').trim() || 'default';
-  return `${base}/s/${encodeURIComponent(space)}/app/security/alertZero`;
-}
-
 export function AlertZeroLab() {
+  const alertZeroHref = kibanaAlertZeroUrl();
   const o11y = getO11yKibanaUrl();
   const nightshiftHref = kibanaNightshiftUrl(o11y);
   const o11yCasesHref = kibanaObservabilityCasesUrl(o11y);
@@ -109,7 +105,7 @@ export function AlertZeroLab() {
         subtitle="Same launch window, Security side. Workers triage fraud alerts, hunt, tune rules, and propose actions you approve — while NightShift covers the SRE path on Observability. Bridged by CPS, not a custom A2A glue layer."
         actions={
           <div className="flex flex-wrap gap-3">
-            <PrimaryCta href={alertZeroHref()}>
+            <PrimaryCta href={alertZeroHref}>
               <Shield className="w-4 h-4" /> Open AlertZero
             </PrimaryCta>
             <GhostCta onClick={seedFraud} disabled={seeding}>
@@ -122,7 +118,7 @@ export function AlertZeroLab() {
           <DeepLinkBar
             label="Security"
             links={[
-              { href: alertZeroHref(), label: 'AlertZero', primary: true },
+              { href: alertZeroHref, label: 'AlertZero', primary: true },
               { href: kibanaSecurityUrl('alerts'), label: 'Alerts' },
               { href: kibanaSecurityUrl('cases'), label: 'Cases' },
               { href: kibanaSecurityUrl('attacks'), label: 'Attacks' },
@@ -210,8 +206,8 @@ export function AlertZeroLab() {
 
       <p className="text-xs text-mist/70">
         AlertZero ·{' '}
-        <a href={alertZeroHref()} target="_blank" rel="noopener noreferrer" className="text-cyan hover:text-amber">
-          {getSecurityKibanaUrl().replace(/^https?:\/\//, '').split('.')[0]}/app/security/alertZero
+        <a href={alertZeroHref} target="_blank" rel="noopener noreferrer" className="text-cyan hover:text-amber">
+          {getSecurityKibanaUrl().replace(/^https?:\/\//, '').split('.')[0]}/app/alertzero
         </a>
       </p>
     </div>

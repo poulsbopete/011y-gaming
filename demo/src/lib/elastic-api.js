@@ -282,6 +282,13 @@ export function kibanaSecurityUrl(section = 'alerts') {
   return `${base}${prefix}${paths[section] || paths.alerts}`;
 }
 
+/** AlertZero Proposed actions — standalone app path (not /app/security/*, which falls through to Launchpad). */
+export function kibanaAlertZeroUrl(kibanaBase) {
+  const base = (kibanaBase || getSecurityKibanaUrl()).replace(/\/$/, '');
+  const space = (import.meta.env.VITE_SECURITY_SPACE_ID || 'default').trim() || 'default';
+  return `${base}/s/${encodeURIComponent(space)}/app/alertzero`;
+}
+
 export function getInstruqtInviteUrl() {
   return (
     import.meta.env.VITE_INSTRUQT_INVITE_URL ||
