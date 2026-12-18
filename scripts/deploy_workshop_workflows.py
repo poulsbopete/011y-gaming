@@ -48,6 +48,7 @@ DEFAULT_FILES = (
     "aether-ml-anomaly-cps-security.yaml",
     "aether-loki-a2a-stub.yaml",
     "aether-launch-night.yaml",
+    "blizzard-nightshift-launch-incident.yaml",
 )
 
 

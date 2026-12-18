@@ -11,6 +11,7 @@
     "api/seed-metrics.js": { "maxDuration": 60 },
     "api/run-launch-night.js": { "maxDuration": 60 },
     "api/create-case.js": { "maxDuration": 30 },
-    "api/nightshift-investigations.js": { "maxDuration": 30 }
+    "api/nightshift-investigations.js": { "maxDuration": 120 },
+    "api/seed-nightshift-incident.js": { "maxDuration": 60 }
   }
 }

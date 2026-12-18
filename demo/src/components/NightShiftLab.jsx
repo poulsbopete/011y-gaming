@@ -123,12 +123,15 @@ export function NightShiftLab() {
   const [selectedId, setSelectedId] = useState(null);
   const [detail, setDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [filter, setFilter] = useState('blizzard');
+  const [seeding, setSeeding] = useState(false);
+  const [seedMsg, setSeedMsg] = useState(null);
 
   const loadInbox = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const r = await fetch(apiUrl('/api/nightshift-investigations'));
+      const r = await fetch(apiUrl(`/api/nightshift-investigations?filter=${encodeURIComponent(filter)}`));
       const body = await r.json().catch(() => ({}));
       if (!r.ok) {
         setError(body.error || `Failed to load investigations (${r.status})`);
@@ -137,18 +140,65 @@ export function NightShiftLab() {
       }
       setInbox(body);
       const first = body.investigations?.[0]?.id;
-      if (first) setSelectedId((prev) => prev || first);
+      setSelectedId((prev) => {
+        if (prev && body.investigations?.some((i) => i.id === prev)) return prev;
+        return first || null;
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setInbox(null);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [filter]);
 
   useEffect(() => {
     loadInbox();
   }, [loadInbox]);
+
+  async function seedIncident() {
+    setSeeding(true);
+    setSeedMsg(null);
+    try {
+      const r = await fetch(apiUrl('/api/seed-nightshift-incident'), { method: 'POST' });
+      const body = await r.json().catch(() => ({}));
+      if (!r.ok || body.ok === false) {
+        setSeedMsg(body.error || body.message || `Seed failed (${r.status})`);
+        return;
+      }
+      setSeedMsg(body.message || 'Seeded launch incident fuel.');
+    } catch (e) {
+      setSeedMsg(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSeeding(false);
+    }
+  }
+
+  async function seedInvestigations() {
+    setSeeding(true);
+    setSeedMsg(null);
+    try {
+      const fuel = await fetch(apiUrl('/api/seed-nightshift-incident'), { method: 'POST' });
+      const fuelBody = await fuel.json().catch(() => ({}));
+      if (!fuel.ok || fuelBody.ok === false) {
+        setSeedMsg(fuelBody.error || fuelBody.message || `Incident seed failed (${fuel.status})`);
+        return;
+      }
+      const r = await fetch(apiUrl('/api/nightshift-investigations'), { method: 'POST' });
+      const body = await r.json().catch(() => ({}));
+      if (!r.ok || body.ok === false) {
+        setSeedMsg(body.error || body.message || `Investigation start failed (${r.status})`);
+        return;
+      }
+      setSeedMsg(body.message || 'Started Blizzard NightShift investigations.');
+      setFilter('blizzard');
+      await loadInbox();
+    } catch (e) {
+      setSeedMsg(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSeeding(false);
+    }
+  }
 
   useEffect(() => {
     if (!selectedId) {
@@ -198,15 +248,21 @@ export function NightShiftLab() {
       <ModuleHeader
         eyebrow="AI SRE"
         title="NightShift on launch night"
-        subtitle="Elastic’s AI SRE coworker — detect known alerts and significant events, investigate with a transparent hypothesis tree, then propose remediations you approve. Live investigation results below pull from NightShift on Observability Serverless."
+        subtitle="Elastic’s AI SRE coworker — detect known alerts and significant events, investigate with a transparent hypothesis tree, then propose remediations you approve. Pairs with AlertZero on Security via CPS. Live inbox below defaults to Blizzard investigations only."
         actions={
           <div className="flex flex-wrap gap-3">
             <PrimaryCta href={nightshiftHref}>
               <Moon className="w-4 h-4" /> Open NightShift
             </PrimaryCta>
+            <GhostCta onClick={seedInvestigations} disabled={seeding}>
+              {seeding ? 'Seeding…' : 'Seed Blizzard investigations'}
+            </GhostCta>
+            <GhostCta onClick={seedIncident} disabled={seeding}>
+              Seed launch incident
+            </GhostCta>
             <GhostCta onClick={loadInbox} disabled={loading}>
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-              Refresh results
+              Refresh
             </GhostCta>
           </div>
         }
@@ -235,6 +291,10 @@ export function NightShiftLab() {
         </p>
       )}
 
+      {seedMsg && (
+        <p className="mb-6 text-sm text-cyan border border-cyan/30 rounded-md px-4 py-3">{seedMsg}</p>
+      )}
+
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <StatCard label="Critical" value={loading ? '…' : String(severity.critical)} accent="amber" />
         <StatCard label="High" value={loading ? '…' : String(severity.high)} accent="amber" />
@@ -244,13 +304,24 @@ export function NightShiftLab() {
 
       <div className="grid lg:grid-cols-5 gap-4 mb-10">
         <div className="lg:col-span-2 rounded-xl border border-white/10 bg-arena-elevated/80 overflow-hidden">
-          <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between">
+          <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between gap-2">
             <h3 className="font-display text-sm font-bold text-fog flex items-center gap-2">
               <Moon className="w-4 h-4 text-cyan" /> Investigation inbox
             </h3>
-            <span className="text-[10px] uppercase tracking-wider text-mist">
-              {loading ? 'Loading…' : `${investigations.length} shown`}
-            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setFilter((f) => (f === 'blizzard' ? 'all' : 'blizzard'))}
+                className="text-[10px] uppercase tracking-wider text-cyan hover:text-amber"
+              >
+                {filter === 'blizzard' ? 'Blizzard only' : 'Show all'}
+              </button>
+              <span className="text-[10px] uppercase tracking-wider text-mist">
+                {loading
+                  ? 'Loading…'
+                  : `${investigations.length}${inbox?.blizzardCount != null ? ` / ${inbox.allCount}` : ''}`}
+              </span>
+            </div>
           </div>
           {!loading && investigations.length === 0 && (
             <p className="p-4 text-sm text-mist">

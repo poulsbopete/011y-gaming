@@ -19,8 +19,8 @@ const PILLARS = [
     criteria: [
       'Grafana / PromQL boards live on Serverless in ≤1 day',
       'Launch-night workflow: seed OTLP → ES|QL → brief under 5 minutes',
+      'NightShift AI SRE investigates matchmaking / auth on the same launch window',
       'Broken Widget Hunter (Template Library) opens a Case when widgets break',
-      'Timed investigate path beats current on-prem tool-hopping',
     ],
   },
   {
@@ -29,8 +29,8 @@ const PILLARS = [
     why: 'ATO, payment abuse, and session hijack during launches must hit SOC with O11Y context.',
     criteria: [
       'Fraud alerts land in Security Serverless with entity context',
-      'Signal → case in under 2 minutes on the demo path',
-      'O11Y ↔ Security correlation proven on one launch scenario',
+      'AlertZero AI SOC triages credential stuffing / payment fraud on launch night',
+      'NightShift ↔ AlertZero correlated via CPS on one launch scenario',
       'SOC reviews detection pack for production candidates',
     ],
   },

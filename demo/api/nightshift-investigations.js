@@ -1,14 +1,30 @@
 /**
  * Live NightShift investigation inbox + detail for the Blizzard POC demo.
  *
- * Lists Agent Builder conversations for agent `nightshift.investigation`,
- * and enriches detail with hypothesis / impact docs from system indices.
- *
- * GET /api/nightshift-investigations
- * GET /api/nightshift-investigations?id=<conversationId>
+ * GET  /api/nightshift-investigations
+ *      ?id=<conversationId>
+ *      ?filter=blizzard|all  (default: blizzard)
+ * POST /api/nightshift-investigations
+ *      { "prompts": ["..."] } optional — defaults to Blizzard launch set
+ *      Starts investigations via Agent Builder converse (nightshift.investigation).
  *
  * Server-only: KIBANA_URL (or ES_URL) + ES_API_KEY / KIBANA_API_KEY
  */
+
+export const BLIZZARD_PROMPTS = [
+  'Why is matchmaking queue depth spiking during the launch window?',
+  'Did auth login failures cascade into session-gateway errors?',
+  'Is session-gateway geo-hop mid-match a hijack or a platform glitch?',
+  'Why is store checkout latency climbing while matchmaking is saturated?',
+  'Is this an HPA max-replicas ceiling or a significant event?',
+  'What should we remediate first — scale matchmaking or roll back auth?',
+];
+
+const BLIZZARD_INCLUDE =
+  /\b(matchmaking|session-gateway|blizzard|launch window|hpa|queue depth|geo-hop|checkout latency|remediate first|scale matchmaking|roll back auth|auth login)\b/i;
+const BLIZZARD_EXCLUDE =
+  /\b(amex|big bank|merchant settlement|optblue|issuer_timeout|consumer cards|placeorder|realtime ml|flag gate|connector observability|auth-gateway)\b/i;
+
 function json(res, status, body) {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json');
@@ -49,10 +65,11 @@ function stripTimeTags(text) {
     .trim();
 }
 
-async function kibanaFetch(path) {
+async function kibanaFetch(path, { method = 'GET', body } = {}) {
   const kibana = kibanaBase();
   const key = apiKey();
   const upstream = await fetch(`${kibana}${path}`, {
+    method,
     headers: {
       Authorization: `ApiKey ${key}`,
       'kbn-xsrf': 'true',
@@ -60,6 +77,7 @@ async function kibanaFetch(path) {
       'Elastic-Api-Version': '2023-10-31',
       'Content-Type': 'application/json',
     },
+    body: body ? JSON.stringify(body) : undefined,
   });
   const text = await upstream.text();
   let parsed = null;
@@ -96,9 +114,7 @@ function nightshiftHref(conversationId) {
 
 function slimConversation(c) {
   const meta = c.metadata || {};
-  const trigger =
-    c.rounds?.[0]?.input?.message ||
-    (Array.isArray(c.rounds) ? null : null);
+  const trigger = c.rounds?.[0]?.input?.message || null;
   return {
     id: c.id,
     title: c.title || 'Investigation',
@@ -113,6 +129,12 @@ function slimConversation(c) {
     href: nightshiftHref(c.id),
     trigger: trigger || null,
   };
+}
+
+function isBlizzardInvestigation(item) {
+  const hay = `${item.title || ''} ${item.summary || ''} ${item.verdict || ''} ${item.trigger || ''}`;
+  if (BLIZZARD_EXCLUDE.test(hay)) return false;
+  return BLIZZARD_INCLUDE.test(hay);
 }
 
 async function loadHypotheses(conversationId) {
@@ -189,17 +211,62 @@ function severityCounts(items) {
   return counts;
 }
 
+async function readJson(req) {
+  if (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) return req.body;
+  if (typeof req.body === 'string') {
+    try {
+      return JSON.parse(req.body);
+    } catch {
+      return {};
+    }
+  }
+  const chunks = [];
+  for await (const c of req) chunks.push(c);
+  const raw = Buffer.concat(chunks).toString('utf8');
+  if (!raw) return {};
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return {};
+  }
+}
+
+async function startInvestigations(prompts) {
+  const started = [];
+  for (const input of prompts) {
+    const r = await kibanaFetch('/api/agent_builder/converse', {
+      method: 'POST',
+      body: {
+        agent_id: 'nightshift.investigation',
+        input,
+      },
+    });
+    const conversationId =
+      r.parsed?.conversation_id ||
+      r.parsed?.conversationId ||
+      r.parsed?.id ||
+      null;
+    started.push({
+      ok: r.ok,
+      status: r.status,
+      prompt: input,
+      conversationId,
+      href: conversationId ? nightshiftHref(conversationId) : null,
+      error: r.ok ? null : r.parsed?.message || r.parsed?.error || `HTTP ${r.status}`,
+      // converse may chat without a full Investigate document set — caller verifies inbox
+      responsePreview: typeof r.parsed?.response === 'string' ? r.parsed.response.slice(0, 240) : null,
+    });
+  }
+  return started;
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
   if (req.method === 'OPTIONS') {
     res.statusCode = 204;
     res.end();
-    return;
-  }
-  if (req.method !== 'GET') {
-    json(res, 405, { error: 'Use GET' });
     return;
   }
 
@@ -218,8 +285,36 @@ export default async function handler(req, res) {
   }
 
   try {
+    if (req.method === 'POST') {
+      const body = await readJson(req);
+      const prompts = Array.isArray(body.prompts) && body.prompts.length
+        ? body.prompts.map((p) => String(p).slice(0, 500))
+        : BLIZZARD_PROMPTS;
+      const started = await startInvestigations(prompts);
+      const okCount = started.filter((s) => s.ok).length;
+      json(res, okCount ? 200 : 502, {
+        ok: okCount > 0,
+        configured: true,
+        href,
+        prompts,
+        started,
+        message:
+          okCount === prompts.length
+            ? `Started ${okCount} NightShift investigations via converse.`
+            : `Started ${okCount}/${prompts.length}. If inbox is empty, open NightShift Investigate manually after seeding incident fuel.`,
+        hint: 'Seed fuel first: POST /api/seed-nightshift-incident',
+      });
+      return;
+    }
+
+    if (req.method !== 'GET') {
+      json(res, 405, { error: 'Use GET or POST' });
+      return;
+    }
+
     const url = new URL(req.url || '/', 'http://localhost');
     const id = (url.searchParams.get('id') || '').trim();
+    const filter = (url.searchParams.get('filter') || 'blizzard').toLowerCase();
 
     if (id) {
       const detail = await kibanaFetch(`/api/agent_builder/conversations/${encodeURIComponent(id)}`);
@@ -241,6 +336,8 @@ export default async function handler(req, res) {
       json(res, 200, {
         configured: true,
         href,
+        filter,
+        blizzard: isBlizzardInvestigation({ ...slim, trigger: slim.trigger || subject?.summary }),
         investigation: {
           ...slim,
           trigger: slim.trigger || subject?.summary || null,
@@ -252,7 +349,7 @@ export default async function handler(req, res) {
     }
 
     const list = await kibanaFetch(
-      '/api/agent_builder/conversations?agent_id=nightshift.investigation&page=1&per_page=25',
+      '/api/agent_builder/conversations?agent_id=nightshift.investigation&page=1&per_page=50',
     );
     if (!list.ok) {
       json(res, list.status || 502, {
@@ -264,17 +361,26 @@ export default async function handler(req, res) {
     }
 
     const results = Array.isArray(list.parsed?.results) ? list.parsed.results : [];
-    const investigations = results.map(slimConversation);
+    const all = results.map(slimConversation);
+    const blizzard = all.filter(isBlizzardInvestigation);
+    const investigations = filter === 'all' ? all : blizzard;
     const counts = severityCounts(investigations);
-    const inProgress = investigations.filter((i) => i.runStatus === 'in_progress' || i.status === 'in_progress');
+    const inProgress = investigations.filter(
+      (i) => i.runStatus === 'in_progress' || i.status === 'in_progress',
+    );
 
     json(res, 200, {
       configured: true,
       href,
       project: kibana.replace(/^https?:\/\//, '').split('.')[0],
-      total: list.parsed?.pagination?.total ?? investigations.length,
+      filter,
+      total: list.parsed?.pagination?.total ?? all.length,
+      shown: investigations.length,
+      blizzardCount: blizzard.length,
+      allCount: all.length,
       severity: counts,
       inProgressCount: inProgress.length,
+      prompts: BLIZZARD_PROMPTS,
       investigations,
     });
   } catch (err) {

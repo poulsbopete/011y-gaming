@@ -7,6 +7,7 @@ import { MigrateSection } from './components/MigrateSection';
 import { DashboardSprawlLab } from './components/DashboardSprawlLab';
 import { FraudLab } from './components/FraudLab';
 import { NightShiftLab } from './components/NightShiftLab';
+import { AlertZeroLab } from './components/AlertZeroLab';
 import { ArchitectureSection } from './components/ArchitectureSection';
 import { getInstruqtInviteUrl } from './lib/elastic-api';
 
@@ -14,6 +15,7 @@ const MODULES = [
   { id: 'poc', label: 'Serverless POC', live: true },
   { id: 'launch', label: 'Launch night', live: true },
   { id: 'nightshift', label: 'NightShift', live: true },
+  { id: 'alertzero', label: 'AlertZero', live: true },
   { id: 'sprawl', label: 'Broken widgets', live: true },
   { id: 'migrate', label: 'Migrate' },
   { id: 'fraud', label: 'Fraud', live: true },
@@ -25,6 +27,7 @@ const MODULE_COMPONENTS = {
   poc: ServerlessPoc,
   launch: LaunchNightDemo,
   nightshift: NightShiftLab,
+  alertzero: AlertZeroLab,
   sprawl: DashboardSprawlLab,
   why: WhyElasticSection,
   migrate: MigrateSection,

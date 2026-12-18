@@ -1,0 +1,153 @@
+name: blizzard-nightshift-launch-incident
+description: >
+  Manual Blizzard NightShift demo helper — injects matchmaking/auth/session/store
+  ERROR logs, failed traces, and queue-depth metrics for NightShift Investigate.
+  Tags: blizzard, demo-seed, nightshift.
+enabled: true
+tags: [blizzard, DEMO, nightshift, demo-seed, launch-night, inject-errors]
+triggers:
+  - type: manual
+    inputs:
+      - name: severity
+        required: false
+        type: string
+        default: high
+
+settings:
+  timeout: 10m
+
+consts:
+  metrics_index: metrics-generic.otel-default
+  logs_index: logs-generic.otel-default
+  traces_index: traces-generic.otel-default
+
+steps:
+  - name: inject_incident_logs
+    type: elasticsearch.request
+    with:
+      method: POST
+      path: /{{ consts.logs_index }}/_bulk?refresh=wait_for
+      headers:
+        Content-Type: application/x-ndjson
+      body: |
+        {%- assign t_now = "now" | date: "%s" | plus: 0 -%}
+        {%- assign t_mid = t_now | minus: 90 -%}
+        {%- assign t_old = t_now | minus: 180 -%}
+        {%- assign ts_now = t_now | date: "%Y-%m-%dT%H:%M:%SZ" -%}
+        {%- assign ts_mid = t_mid | date: "%Y-%m-%dT%H:%M:%SZ" -%}
+        {%- assign ts_old = t_old | date: "%Y-%m-%dT%H:%M:%SZ" -%}
+        {"create":{}}
+        {"@timestamp":"{{ ts_old }}","observed_timestamp":"{{ ts_old }}","data_stream":{"type":"logs","dataset":"generic.otel","namespace":"default"},"resource":{"attributes":{"service.name":"matchmaking","deployment.environment":"blizzard-launch","service.instance.id":"mm-usw-1","host.name":"mm-usw-1","telemetry.sdk.name":"opentelemetry","telemetry.sdk.language":"nodejs","aether.studio":"Blizzard"}},"scope":{"name":"blizzard.gaming.demo","version":"1.0.0"},"severity_text":"ERROR","body":{"text":"matchmaking ticket allocate failed: no healthy session-gateway queue_depth=842 region=us-west hpa_replicas=10/10"},"attributes":{"log.level":"ERROR","demo":"blizzard","studio":"Blizzard","source":"kibana-workflow","traffic":"inject-errors","aether_matchmaking_queue_depth":842}}
+        {"create":{}}
+        {"@timestamp":"{{ ts_mid }}","observed_timestamp":"{{ ts_mid }}","data_stream":{"type":"logs","dataset":"generic.otel","namespace":"default"},"resource":{"attributes":{"service.name":"auth","deployment.environment":"blizzard-launch","service.instance.id":"auth-usw-1","host.name":"auth-usw-1","telemetry.sdk.name":"opentelemetry","telemetry.sdk.language":"nodejs","aether.studio":"Blizzard"}},"scope":{"name":"blizzard.gaming.demo","version":"1.0.0"},"severity_text":"ERROR","body":{"text":"login failed invalid_refresh_token auth_failure_spike source.ip=known_bad_range region=us-west"},"attributes":{"log.level":"ERROR","demo":"blizzard","studio":"Blizzard","source":"kibana-workflow","traffic":"inject-errors"}}
+        {"create":{}}
+        {"@timestamp":"{{ ts_now }}","observed_timestamp":"{{ ts_now }}","data_stream":{"type":"logs","dataset":"generic.otel","namespace":"default"},"resource":{"attributes":{"service.name":"session-gateway","deployment.environment":"blizzard-launch","service.instance.id":"sgw-usw-1","host.name":"sgw-usw-1","telemetry.sdk.name":"opentelemetry","telemetry.sdk.language":"nodejs","aether.studio":"Blizzard"}},"scope":{"name":"blizzard.gaming.demo","version":"1.0.0"},"severity_text":"ERROR","body":{"text":"session bind failed: matchmaking correlation id missing geo_hop mid-match region=us-west->apac"},"attributes":{"log.level":"ERROR","demo":"blizzard","studio":"Blizzard","source":"kibana-workflow","traffic":"inject-errors"}}
+        {"create":{}}
+        {"@timestamp":"{{ ts_now }}","observed_timestamp":"{{ ts_now }}","data_stream":{"type":"logs","dataset":"generic.otel","namespace":"default"},"resource":{"attributes":{"service.name":"store","deployment.environment":"blizzard-launch","service.instance.id":"store-use-1","host.name":"store-use-1","telemetry.sdk.name":"opentelemetry","telemetry.sdk.language":"nodejs","aether.studio":"Blizzard"}},"scope":{"name":"blizzard.gaming.demo","version":"1.0.0"},"severity_text":"ERROR","body":{"text":"store checkout declined: payment_processor_timeout latency_p95_ms=3100 matchmaking_saturated=true"},"attributes":{"log.level":"ERROR","demo":"blizzard","studio":"Blizzard","source":"kibana-workflow","traffic":"inject-errors"}}
+        {"create":{}}
+        {"@timestamp":"{{ ts_mid }}","observed_timestamp":"{{ ts_mid }}","data_stream":{"type":"logs","dataset":"generic.otel","namespace":"default"},"resource":{"attributes":{"service.name":"matchmaking","deployment.environment":"blizzard-launch","service.instance.id":"mm-usw-2","host.name":"mm-usw-2","telemetry.sdk.name":"opentelemetry","telemetry.sdk.language":"nodejs","aether.studio":"Blizzard"}},"scope":{"name":"blizzard.gaming.demo","version":"1.0.0"},"severity_text":"WARN","body":{"text":"matchmaking wait_seconds elevated in us-west queue_depth=791 hpa_at_max=true"},"attributes":{"log.level":"WARN","demo":"blizzard","studio":"Blizzard","source":"kibana-workflow","traffic":"inject-errors","aether_matchmaking_queue_depth":791}}
+        {"create":{}}
+        {"@timestamp":"{{ ts_now }}","observed_timestamp":"{{ ts_now }}","data_stream":{"type":"logs","dataset":"generic.otel","namespace":"default"},"resource":{"attributes":{"service.name":"auth","deployment.environment":"blizzard-launch","service.instance.id":"auth-usw-2","host.name":"auth-usw-2","telemetry.sdk.name":"opentelemetry","telemetry.sdk.language":"nodejs","aether.studio":"Blizzard"}},"scope":{"name":"blizzard.gaming.demo","version":"1.0.0"},"severity_text":"ERROR","body":{"text":"login rate-limit exceeded cascading to session-gateway bind failures"},"attributes":{"log.level":"ERROR","demo":"blizzard","studio":"Blizzard","source":"kibana-workflow","traffic":"inject-errors"}}
+
+  - name: inject_incident_traces
+    type: elasticsearch.request
+    with:
+      method: POST
+      path: /{{ consts.traces_index }}/_bulk?refresh=wait_for
+      headers:
+        Content-Type: application/x-ndjson
+      body: |
+        {%- assign t_now = "now" | date: "%s" | plus: 0 -%}
+        {%- assign t_mid = t_now | minus: 120 -%}
+        {%- assign t_old = t_now | minus: 240 -%}
+        {%- assign ts_now = t_now | date: "%Y-%m-%dT%H:%M:%SZ" -%}
+        {%- assign ts_mid = t_mid | date: "%Y-%m-%dT%H:%M:%SZ" -%}
+        {%- assign ts_old = t_old | date: "%Y-%m-%dT%H:%M:%SZ" -%}
+        {"create":{}}
+        {"@timestamp":"{{ ts_old }}","data_stream":{"type":"traces","dataset":"generic.otel","namespace":"default"},"service":{"name":"matchmaking"},"deployment":{"environment":"blizzard-launch"},"event":{"outcome":"failure"},"span":{"name":"POST /v1/matchmaking/tickets","kind":"server"},"trace":{"id":"blz-mm-{{ t_old }}"},"labels":{"demo":"blizzard","studio":"Blizzard","source":"kibana-workflow","traffic":"inject-errors"}}
+        {"create":{}}
+        {"@timestamp":"{{ ts_mid }}","data_stream":{"type":"traces","dataset":"generic.otel","namespace":"default"},"service":{"name":"auth"},"deployment":{"environment":"blizzard-launch"},"event":{"outcome":"failure"},"span":{"name":"POST /v1/auth/login","kind":"server"},"trace":{"id":"blz-auth-{{ t_mid }}"},"labels":{"demo":"blizzard","studio":"Blizzard","source":"kibana-workflow","traffic":"inject-errors"}}
+        {"create":{}}
+        {"@timestamp":"{{ ts_now }}","data_stream":{"type":"traces","dataset":"generic.otel","namespace":"default"},"service":{"name":"session-gateway"},"deployment":{"environment":"blizzard-launch"},"event":{"outcome":"failure"},"span":{"name":"POST /v1/sessions","kind":"server"},"trace":{"id":"blz-sgw-{{ t_now }}"},"labels":{"demo":"blizzard","studio":"Blizzard","source":"kibana-workflow","traffic":"inject-errors"}}
+        {"create":{}}
+        {"@timestamp":"{{ ts_now }}","data_stream":{"type":"traces","dataset":"generic.otel","namespace":"default"},"service":{"name":"store"},"deployment":{"environment":"blizzard-launch"},"event":{"outcome":"failure"},"span":{"name":"POST /v1/store/checkout","kind":"server"},"trace":{"id":"blz-store-{{ t_now }}"},"labels":{"demo":"blizzard","studio":"Blizzard","source":"kibana-workflow","traffic":"inject-errors"}}
+
+  - name: inject_incident_metrics
+    type: elasticsearch.request
+    with:
+      method: POST
+      path: /{{ consts.metrics_index }}/_bulk?refresh=wait_for
+      headers:
+        Content-Type: application/x-ndjson
+      body: |
+        {%- assign t_now = "now" | date: "%s" | plus: 0 -%}
+        {%- assign t_mid = t_now | minus: 240 -%}
+        {%- assign t_old = t_now | minus: 480 -%}
+        {%- assign ts_now = t_now | date: "%Y-%m-%dT%H:%M:%SZ" -%}
+        {%- assign ts_mid = t_mid | date: "%Y-%m-%dT%H:%M:%SZ" -%}
+        {%- assign ts_old = t_old | date: "%Y-%m-%dT%H:%M:%SZ" -%}
+        {"create":{}}
+        {"@timestamp":"{{ ts_old }}","data_stream":{"type":"metrics","dataset":"generic.otel","namespace":"default"},"resource":{"attributes":{"service.name":"matchmaking","deployment.environment":"blizzard-launch","service.instance.id":"mm-usw-1","host.name":"mm-usw-1","aether.studio":"Blizzard","telemetry.sdk.name":"opentelemetry","telemetry.sdk.language":"nodejs"}},"scope":{"name":"blizzard.gaming.demo","version":"1.0.0"},"metrics":{"aether_matchmaking_queue_depth":420,"http.server.request.duration":0.9},"unit":"1"}
+        {"create":{}}
+        {"@timestamp":"{{ ts_mid }}","data_stream":{"type":"metrics","dataset":"generic.otel","namespace":"default"},"resource":{"attributes":{"service.name":"matchmaking","deployment.environment":"blizzard-launch","service.instance.id":"mm-usw-1","host.name":"mm-usw-1","aether.studio":"Blizzard","telemetry.sdk.name":"opentelemetry","telemetry.sdk.language":"nodejs"}},"scope":{"name":"blizzard.gaming.demo","version":"1.0.0"},"metrics":{"aether_matchmaking_queue_depth":710,"http.server.request.duration":1.8},"unit":"1"}
+        {"create":{}}
+        {"@timestamp":"{{ ts_now }}","data_stream":{"type":"metrics","dataset":"generic.otel","namespace":"default"},"resource":{"attributes":{"service.name":"matchmaking","deployment.environment":"blizzard-launch","service.instance.id":"mm-usw-1","host.name":"mm-usw-1","aether.studio":"Blizzard","telemetry.sdk.name":"opentelemetry","telemetry.sdk.language":"nodejs"}},"scope":{"name":"blizzard.gaming.demo","version":"1.0.0"},"metrics":{"aether_matchmaking_queue_depth":842,"http.server.request.duration":2.6,"hpa_replicas":10},"unit":"1"}
+        {"create":{}}
+        {"@timestamp":"{{ ts_now }}","data_stream":{"type":"metrics","dataset":"generic.otel","namespace":"default"},"resource":{"attributes":{"service.name":"auth","deployment.environment":"blizzard-launch","service.instance.id":"auth-usw-1","host.name":"auth-usw-1","aether.studio":"Blizzard","telemetry.sdk.name":"opentelemetry","telemetry.sdk.language":"nodejs"}},"scope":{"name":"blizzard.gaming.demo","version":"1.0.0"},"metrics":{"aether_auth_logins_total":180,"aether_auth_login_failures":96,"http.server.request.duration":2.1},"unit":"1"}
+        {"create":{}}
+        {"@timestamp":"{{ ts_now }}","data_stream":{"type":"metrics","dataset":"generic.otel","namespace":"default"},"resource":{"attributes":{"service.name":"store","deployment.environment":"blizzard-launch","service.instance.id":"store-use-1","host.name":"store-use-1","aether.studio":"Blizzard","telemetry.sdk.name":"opentelemetry","telemetry.sdk.language":"nodejs"}},"scope":{"name":"blizzard.gaming.demo","version":"1.0.0"},"metrics":{"http.server.request.duration":3.1},"unit":"s"}
+
+  - name: verify_errors
+    type: elasticsearch.esql.query
+    on-failure:
+      continue: true
+    with:
+      format: json
+      query: |
+        FROM logs-generic.otel-default
+        | WHERE service.name IN ("matchmaking", "auth", "session-gateway", "store")
+          AND (log.level == "ERROR" OR log.level == "Error" OR log.level == "WARN")
+        | STATS errors = COUNT(*) BY service.name
+        | SORT errors DESC
+
+  - name: create_incident_case
+    type: cases.createCase
+    with:
+      owner: observability
+      severity: "{{ inputs.severity }}"
+      title: "[BLIZZARD] Launch night — matchmaking saturation + auth cascade"
+      tags:
+        - blizzard
+        - demo-seed
+        - nightshift
+        - launch-night
+        - cps
+      settings:
+        syncAlerts: false
+      description: |
+        ## Blizzard NightShift demo seed
+        Opened by **blizzard-nightshift-launch-incident**.
+
+        ### Symptom
+        - Matchmaking queue depth spike with HPA at max replicas
+        - Auth login failure cascade into session-gateway bind errors
+        - Store checkout latency climbing while matchmaking is saturated
+
+        ### Evidence snapshot
+        ```
+        {{ steps.verify_errors.output }}
+        ```
+
+        ### NightShift talk track
+        1. Open NightShift → Investigate (ask a Blizzard launch prompt)
+        2. Pair with AlertZero on Security for credential stuffing / payment fraud (CPS)
+        3. UI: https://011y-gaming.vercel.app NightShift tab
+
+  - name: summarize
+    type: console
+    with:
+      message: |
+        Blizzard NightShift launch incident seeded.
+        Errors: {{ steps.verify_errors.output }}
+        Case: {{ steps.create_incident_case.output }}
+        Next: NightShift Investigate — Why is matchmaking queue depth spiking during the launch window?
